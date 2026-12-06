@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 
 No unreleased changes yet.
 
+## [0.1.21] - 2026-12-06
+
+### Security
+
+- Updated development dependencies to resolve current security advisories without changing the plugin runtime or release audit gates.
+
 ## [0.1.20] - 2026-08-29
 
 ### Added
