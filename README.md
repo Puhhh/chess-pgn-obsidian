@@ -178,3 +178,11 @@ When fixing notation layout bugs, add a focused regression in `tests/chess-viewe
 - The local development copy in `.obsidian/plugins/chess-pgn-viewer/` is for testing only and is not part of the Git repository.
 - Oversized `chess` blocks and PGN trees with too many moves or variations are rejected before rendering to keep Obsidian responsive.
 - Manual Obsidian checks should include long SAN labels, black-move prefixes like `1...`, and variation rows in a narrow notation panel to ensure text wraps instead of clipping.
+
+## Support development
+
+If you find this plugin useful, consider supporting its development.
+
+[![Support my work](assets/support-my-work.svg)](https://github.com/Puhhh/Puhhh#support-my-work)
+
+All plugin features remain free.
