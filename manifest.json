@@ -6,5 +6,6 @@
   "description": "Render interactive chess PGN games and static FEN positions inside notes.",
   "author": "Aleksei B",
   "authorUrl": "https://github.com/Puhhh",
-  "isDesktopOnly": false
+  "isDesktopOnly": false,
+  "fundingUrl": "https://web.tribute.tg/d/VLK"
 }
