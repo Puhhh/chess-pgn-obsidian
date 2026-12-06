@@ -8,6 +8,10 @@ No unreleased changes yet.
 
 ## [0.1.21] - 2026-12-06
 
+### Added
+
+- Added optional development support links; all plugin features remain free.
+
 ### Security
 
 - Updated development dependencies to resolve current security advisories without changing the plugin runtime or release audit gates.
