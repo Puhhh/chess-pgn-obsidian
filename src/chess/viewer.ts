@@ -12,6 +12,7 @@ import {
   nodePath,
 } from './block';
 import type { SavableBoardAnnotation } from './persistence';
+import type { PositionSnapshot } from './snapshot';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 interface ViewerState {
@@ -34,6 +35,8 @@ export interface SaveBoardAnnotationsRequest {
 }
 
 export interface ChessViewerCallbacks {
+  onCreatePositionNote?: (snapshot: PositionSnapshot) => void;
+  snapshotUnavailableReason?: string;
   onSaveAnnotations?: (request: SaveBoardAnnotationsRequest) => Promise<void>;
   renderSaveIcon?: (button: HTMLButtonElement) => void;
   initialNodeId?: string;
@@ -176,6 +179,15 @@ export class ChessViewer {
       }
     }
 
+    if (callbacks.onCreatePositionNote) {
+      const actions = this.boardPanelEl.createDiv({ cls: 'chess-pgn-viewer__actions' });
+      const capture = actions.createEl('button', { text: 'Create position note' });
+      capture.setAttribute('aria-label', 'Create position note');
+      capture.setAttribute('title', callbacks.snapshotUnavailableReason ?? 'Create position note');
+      capture.disabled = Boolean(callbacks.snapshotUnavailableReason);
+      capture.addEventListener('click', () => callbacks.onCreatePositionNote?.(this.capturePosition()));
+    }
+
     const availableWidth = this.getAvailableBoardWidth();
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(entries => {
@@ -294,7 +306,7 @@ export class ChessViewer {
     this.renderMoveGlyph(currentNode, geometry);
   }
 
-  private renderMoveGlyph(currentNode: GameNode | null, geometry: BoardGeometry): void {
+  private renderMoveGlyph(currentNode: GameNode | null | undefined, geometry: BoardGeometry): void {
     if (!currentNode?.annotation) {
       return;
     }
@@ -704,7 +716,7 @@ export class ChessViewer {
     return false;
   }
 
-  private visibleSavedAnnotations(currentNode: GameNode | null): BoardAnnotation[] {
+  private visibleSavedAnnotations(currentNode: GameNode | null | undefined): BoardAnnotation[] {
     if (!currentNode) {
       return [];
     }
@@ -952,6 +964,25 @@ export class ChessViewer {
 
   private currentNode(): GameNode | undefined {
     return this.gameState.nodeIndex.get(this.state.currentNodeId);
+  }
+
+  private capturePosition(): PositionSnapshot {
+    const node = this.currentNode() ?? this.gameState.root;
+    return {
+      fen: node.fen,
+      orientation: this.options.orientation,
+      annotations: [
+        ...this.visibleSavedAnnotations(node),
+        ...this.temporaryAnnotations,
+      ].map(mark => ({ ...mark })),
+      event: this.gameState.headers.Event,
+      white: this.gameState.headers.White,
+      black: this.gameState.headers.Black,
+      moveLabel: node.san && node.moveNumber !== null
+        ? `${node.moveNumber}${node.color === 'black' ? '...' : '.'} ${node.san}`
+        : undefined,
+      comment: node.comment ?? undefined,
+    };
   }
 
   private resolveInitialNodeId(initialNodeId: string | undefined): string {

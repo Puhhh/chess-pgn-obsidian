@@ -304,6 +304,22 @@
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
 }
 
+.chess-pgn-viewer__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}
+
+.chess-pgn-viewer__actions button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.chess-position-note-error {
+  color: var(--text-error);
+  overflow-wrap: anywhere;
+}
+
 .chess-pgn-viewer__control {
   background: var(--chess-shell);
   border: 1px solid var(--chess-panel-border);

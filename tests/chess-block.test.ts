@@ -361,3 +361,45 @@ describe('resolveStartMoveNodeId', () => {
     expect(resolveStartMoveNodeId(state, { moveNumber: 20, color: 'white' })).toBeUndefined();
   });
 });
+
+describe('static snapshot annotations', () => {
+  const fen = '8/8/8/3p4/8/8/8/8 b - - 0 17';
+  const marks = ['green', 'red', 'yellow', 'blue', 'orange'].map(color => ({
+    kind: 'arrow', color, from: 'a1', to: 'h8',
+  }));
+  it.each([fen, `fen: ${fen}`, `[FEN "${fen}"]`])('hydrates marks for %s', body => {
+    const parsed = parseChessBlock(`annotations: ${JSON.stringify(marks)}\n${body}`);
+    const state = buildGameState(parsed.fen ?? parsed.pgn, parsed.annotations);
+    expect(state.mode).toBe('fen');
+    expect(state.root.fen).toBe(fen);
+    expect(state.root.annotations).toEqual(marks);
+    expect(state.root.annotations).not.toBe(parsed.annotations);
+  });
+  it.each(['null', '{}', '[null]', '[[]]', '[{"kind":"arrow","color":"purple","from":"a1","to":"b2"}]',
+    '[{"kind":"highlight","color":"orange","square":"i9"}]',
+    '[{"kind":"highlight","color":"orange","square":"a1","html":"x"}]',
+    '[{"kind":"svg","color":"red","square":"a1"}]', '', '['])('rejects invalid marks %s', value => {
+    expect(() => parseChessBlock(`annotations: ${value}\nfen: ${fen}`)).toThrow('Invalid annotations');
+  });
+  it('accepts empty marks but rejects PGN-mode use and duplicate options', () => {
+    expect(buildGameState(fen, []).root.annotations).toEqual([]);
+    expect(() => buildGameState('1. e4', [])).toThrow('only static FEN');
+    expect(() => parseChessBlock(`annotations: []\nannotations: []\n${fen}`)).toThrow('duplicate');
+  });
+  it('checks size before parsing JSON', () => {
+    expect(() => parseChessBlock(`annotations: ${' '.repeat(MAX_CHESS_BLOCK_CHARS)}[`)).toThrow(/large|limit/i);
+  });
+});
+
+describe('README annotated FEN example', () => {
+  it('keeps the documented block executable', async () => {
+    const { readFileSync } = await import('node:fs');
+    const readme = readFileSync('README.md', 'utf8');
+    const example = readme.match(/```chess\n(orientation: black\nannotations:[\s\S]*?)\n```/)!;
+    const parsed = parseChessBlock(example[1]);
+    const state = buildGameState(parsed.fen ?? parsed.pgn, parsed.annotations);
+    expect(state.mode).toBe('fen');
+    expect(state.root.annotations).toHaveLength(2);
+    expect(state.root.annotations[1].color).toBe('orange');
+  });
+});

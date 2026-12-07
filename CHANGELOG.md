@@ -6,6 +6,14 @@ All notable changes to this project will be documented in this file.
 
 No unreleased changes yet.
 
+## [0.2.0] - 2026-12-07
+
+### Added
+
+- Create independent position notes beside the source note from PGN or static FEN boards, with a name dialog and opening in a new tab.
+- Preserve orientation, all visible saved and temporary arrows/square marks, available game and move context, comments, and a source-note link without changing the original note.
+- Support validated static FEN annotations, including lossless orange marks. Invalid names, existing files, oversized blocks, and creation/opening errors are handled without overwriting files or silently dropping marks.
+
 ## [0.1.21] - 2026-12-06
 
 ### Added

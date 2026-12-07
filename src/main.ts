@@ -7,6 +7,7 @@ import {
   updateChessBlockWithSavedAnnotations,
 } from './chess/persistence';
 import { ChessViewer, type SaveBoardAnnotationsRequest } from './chess/viewer';
+import { PositionNoteModal } from './chess/snapshot-modal';
 
 export default class ChessPgnViewerPlugin extends Plugin {
   private readonly savedNodeIds = new Map<string, SavedViewerPosition>();
@@ -24,7 +25,7 @@ export default class ChessPgnViewerPlugin extends Plugin {
         console.warn(`[Chess PGN Viewer] ${warning}`, { file: ctx.sourcePath });
       }
 
-      const state = buildGameState(parsed.fen ?? parsed.pgn);
+      const state = buildGameState(parsed.fen ?? parsed.pgn, parsed.annotations);
       const blockKey = this.blockKey(el, ctx);
       const savedPosition = blockKey ? this.savedNodeIds.get(blockKey) : undefined;
       const initialPosition = resolveInitialPosition(state, source, parsed.options.startMove, savedPosition);
@@ -38,7 +39,16 @@ export default class ChessPgnViewerPlugin extends Plugin {
       }
 
       el.addClass('chess-pgn-viewer-root');
+      const sourceFile = this.app.vault.getFileByPath(ctx.sourcePath);
       new ChessViewer(el, state, parsed.options, {
+        onCreatePositionNote: snapshot => {
+          if (!sourceFile || this.app.vault.getFileByPath(sourceFile.path) !== sourceFile) {
+            new Notice('The source note is no longer available.');
+            return;
+          }
+          new PositionNoteModal(this.app, sourceFile, snapshot).open();
+        },
+        snapshotUnavailableReason: sourceFile ? undefined : 'A source note is required to create a position note.',
         onSaveAnnotations: request => this.saveBoardAnnotations(el, ctx, request),
         renderSaveIcon: button => setIcon(button, 'save'),
         initialNodeId: initialPosition.nodeId,

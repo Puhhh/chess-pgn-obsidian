@@ -1,7 +1,7 @@
 # Chess PGN Viewer
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
-[![Version](https://img.shields.io/badge/version-0.1.21-blue)](./manifest.json)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue)](./manifest.json)
 [![Obsidian](https://img.shields.io/badge/Obsidian-1.8%2B-7c3aed?logo=obsidian&logoColor=white)](https://obsidian.md/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tests](https://img.shields.io/badge/tests-vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
@@ -92,12 +92,64 @@ Or use a standalone `[FEN "..."]` header:
 
 Static FEN blocks accept positions that are not legal chess positions, including positions without kings, as long as the FEN syntax is valid.
 
+Static positions can also store arrows and square marks with the optional single-line `annotations` JSON option:
+
+````
+```chess
+orientation: black
+annotations: [{"kind":"arrow","color":"green","from":"e2","to":"e4"},{"kind":"highlight","color":"orange","square":"f7"}]
+fen: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+```
+````
+
+Supported colors are `green`, `red`, `yellow`, `blue`, and `orange`. Each mark must contain exactly the fields shown for its shape and valid squares from `a1` to `h8`. This option is for static FEN blocks only; malformed marks and oversized blocks produce an error rather than dropping marks. Older plugin versions still display the FEN but do not display these persisted marks. Saving marks into a PGN continues to use standard `%csl`/`%cal` annotations, where orange becomes yellow.
+
 ![FEN](docs/assets/fen.png)
+
+### Position notes
+
+1. Select the position in a PGN, or use a static FEN board.
+2. Click **Create position note** below the board.
+3. Enter a note name and click **Create** (or press Enter).
+
+The new `.md` note is saved in the same folder as the source note and opens in a new tab, leaving the original viewer and its pending marks in place. A source at the vault root produces a snapshot at the root. You can include `.md` in the name; it is added only once. Names cannot contain folders or reserved filename characters. Existing names, including case-equivalent names, are rejected without overwriting; correct the name in the dialog or cancel without creating a file.
+
+If writing fails, the dialog keeps the title for retry. If writing succeeds but opening fails, it displays the created note's path as a link; use that link to open the existing note. For oversized snapshots, creation fails without silently dropping marks.
+
+A position note is an independent static diagram with the board's orientation and all visible arrows and square marks, including unsaved marks. Marks toggled off before capture are omitted. Orange stays orange in a position note.
+
+For example, capturing `17... d5` from a study produces a note with this structure:
+
+````markdown
+# Pawn example
+
+```chess
+orientation: black
+annotations: [{"kind":"highlight","color":"orange","square":"a1"}]
+fen: 8/8/8/3p4/8/2k5/8/K7 w - - 0 18
+```
+
+Source: [[Source]]
+
+## Game
+
+    Event: Study
+    Move: 17... d5
+
+## Comment
+
+    A weak pawn
+
+## My explanation
+````
+
+Game details, the selected move, and its comment are included when available. Imported comments remain literal text. The source link leads to the original note; the diagram contains no continuation and remains unchanged when the original game changes or disappears.
 
 ### Supported block options
 
 - `orientation: white | black`
 - `fen: <FEN>`
+- `annotations: <JSON array>` (static FEN blocks only)
 - `startMove: <move number>` (for example, `5` after White's move or `5...` after Black's move)
 - `showMoves: true | false`
 - `showComments: true | false`
@@ -178,6 +230,7 @@ When fixing notation layout bugs, add a focused regression in `tests/chess-viewe
 - The local development copy in `.obsidian/plugins/chess-pgn-viewer/` is for testing only and is not part of the Git repository.
 - Oversized `chess` blocks and PGN trees with too many moves or variations are rejected before rendering to keep Obsidian responsive.
 - Manual Obsidian checks should include long SAN labels, black-move prefixes like `1...`, and variation rows in a narrow notation panel to ensure text wraps instead of clipping.
+- For position notes, select a black-oriented sideline, draw an unsaved orange circle, toggle off a saved mark, and create a note. Verify the note appears beside its source in a new tab, retains the visible marks and comment after reopening, links to the original note, and remains unchanged after editing the original game. Return to the source and verify its content and pending marks were not changed by capture. Also check static kingless positions, Cancel, a duplicate filename, and correction of an invalid name.
 
 ## Support development
 

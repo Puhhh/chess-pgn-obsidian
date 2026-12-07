@@ -1866,3 +1866,96 @@ function squareCenter(square: string): Pick<MouseEventInit, 'clientX' | 'clientY
     clientY: TEST_BOARD_TOP + rankIndex * TEST_BOARD_SQUARE_SIZE + TEST_BOARD_SQUARE_SIZE / 2,
   };
 }
+
+describe('annotated static snapshots', () => {
+  it.each(['white', 'black'] as const)('renders persisted shapes in %s orientation without navigation', orientation => {
+    installObsidianDomHelpers();
+    installResizeObserver();
+    const marks = ['green', 'red', 'yellow', 'blue', 'orange'].flatMap(color => [
+      { kind: 'highlight', color, square: 'a1' },
+      { kind: 'arrow', color, from: 'a1', to: 'h8' },
+    ]);
+    const block = parseChessBlock(`orientation: ${orientation}\nannotations: ${JSON.stringify(marks)}\nfen: 8/8/8/3p4/8/8/8/8 b - - 0 17`);
+    const state = buildGameState(block.fen ?? block.pgn, block.annotations);
+    const container = document.createElement('div');
+    container.dataset.testWidth = '423';
+    new ChessViewer(container, state, block.options);
+    for (const color of ['green', 'red', 'yellow', 'blue', 'orange']) {
+      const highlight = container.querySelector<HTMLElement>(`.chess-pgn-viewer__annotation--highlight.is-${color}`)!;
+      expect(highlight.style.left).toBe(orientation === 'white' ? '0px' : '364px');
+      expect(highlight.style.top).toBe(orientation === 'white' ? '364px' : '0px');
+      expect(container.querySelector(`line.is-${color}`)).not.toBeNull();
+    }
+    expect(container.querySelector('.chess-pgn-viewer__controls')).toBeNull();
+    expect(container.querySelector('.chess-pgn-viewer__notation-panel')).toBeNull();
+    const styles = readFileSync(path.resolve('styles.css'), 'utf8');
+    expect(styles).toContain('.chess-pgn-viewer__annotation--highlight.is-orange');
+    expect(styles).toContain('.chess-pgn-viewer__annotation--arrow.is-orange');
+  });
+});
+
+describe('position note capture', () => {
+  function viewer(pgn: string, initialNodeId?: string) {
+    installObsidianDomHelpers();
+    installResizeObserver();
+    const state = buildGameState(pgn);
+    const container = document.createElement('div');
+    container.dataset.testWidth = '423';
+    const onCreatePositionNote = vi.fn();
+    const onSaveAnnotations = vi.fn();
+    new ChessViewer(container, state, {
+      orientation: 'black', showMoves: true, showComments: true, showVariations: true,
+    }, { onCreatePositionNote, onSaveAnnotations, initialNodeId });
+    const capture = () => container.querySelector<HTMLButtonElement>('[aria-label="Create position note"]')!.click();
+    return { container, state, onCreatePositionNote, onSaveAnnotations, capture };
+  }
+  it('captures effective marks without saving, clearing or sharing mutable records', () => {
+    const v = viewer('1. e4 {[%cal Ge2e4][%csl Rd4]} e5', '0');
+    dispatchRightMouse(v.container, 'd4', 'mousedown', { ctrlKey: true });
+    dispatchRightMouse(v.container, 'd4', 'mouseup', { ctrlKey: true });
+    dispatchRightMouse(v.container, 'f7', 'mousedown', { ctrlKey: true, altKey: true });
+    dispatchRightMouse(v.container, 'f7', 'mouseup', { ctrlKey: true, altKey: true });
+    const sourceBefore = JSON.stringify(v.state.root);
+    const marksBefore = v.container.querySelector('.chess-pgn-viewer__annotations')!.innerHTML;
+    v.capture();
+    const snapshot = v.onCreatePositionNote.mock.calls[0][0];
+    expect(snapshot.annotations).toEqual([
+      { kind: 'arrow', color: 'green', from: 'e2', to: 'e4' },
+      { kind: 'highlight', color: 'orange', square: 'f7' },
+    ]);
+    expect(snapshot.moveLabel).toBe('1. e4');
+    expect(v.onSaveAnnotations).not.toHaveBeenCalled();
+    expect(JSON.stringify(v.state.root)).toBe(sourceBefore);
+    expect(v.container.querySelector('.chess-pgn-viewer__annotations')!.innerHTML).toBe(marksBefore);
+    expect(v.container.querySelectorAll('.chess-pgn-viewer__annotation--temporary-highlight')).toHaveLength(1);
+    snapshot.annotations[0].color = 'blue';
+    v.capture();
+    expect(v.onCreatePositionNote.mock.calls[1][0].annotations[0].color).toBe('green');
+    v.container.querySelectorAll<HTMLButtonElement>('.chess-pgn-viewer__move')[1].click();
+    expect(snapshot.moveLabel).toBe('1. e4');
+  });
+  it('captures a variation and original headers and comment', () => {
+    const v = viewer('[Event "Study"]\n[White "A"]\n[Black "B"]\n1. e4 e5 2. Nf3 (2. Bc4 {Bishop}) Nc6');
+    v.container.querySelector<HTMLButtonElement>('.chess-pgn-viewer__move--variation')!.click();
+    v.capture();
+    expect(v.onCreatePositionNote.mock.calls[0][0]).toMatchObject({
+      orientation: 'black', event: 'Study', white: 'A', black: 'B', moveLabel: '2. Bc4', comment: 'Bishop',
+    });
+    expect(v.onCreatePositionNote.mock.calls[0][0].fen).toContain('2B1P3');
+  });
+  it('uses FEN-based move numbering for black to move', () => {
+    const v = viewer('[FEN "8/8/8/8/8/2k5/8/K7 b - - 0 17"]\n17... Kd3', '0');
+    v.capture();
+    expect(v.onCreatePositionNote.mock.calls[0][0].moveLabel).toBe('17... Kd3');
+  });
+  it.each(['1. e4', '8/8/8/3p4/8/8/8/8 b - - 0 17'])('captures initial or static position %s', pgn => {
+    const v = viewer(pgn);
+    v.capture();
+    expect(v.onCreatePositionNote.mock.calls[0][0].fen).toBe(v.state.root.fen);
+    expect(v.onCreatePositionNote.mock.calls[0][0].moveLabel).toBeUndefined();
+    if (v.state.mode === 'fen') {
+      expect(v.container.querySelector('.chess-pgn-viewer__controls')).toBeNull();
+      expect(v.container.querySelector('.chess-pgn-viewer__notation-panel')).toBeNull();
+    }
+  });
+});
