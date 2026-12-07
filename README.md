@@ -1,7 +1,7 @@
 # Chess PGN Viewer
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue)](./manifest.json)
+[![Version](https://img.shields.io/badge/version-0.2.1-blue)](./manifest.json)
 [![Obsidian](https://img.shields.io/badge/Obsidian-1.8%2B-7c3aed?logo=obsidian&logoColor=white)](https://obsidian.md/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tests](https://img.shields.io/badge/tests-vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
@@ -166,11 +166,13 @@ Use Node.js 24 for parity with the GitHub Actions release workflow.
 ```bash
 npm install
 npm run dev
+npm run typecheck
 npm test
 npm run build
 ```
 
 - `npm run dev` builds in watch mode.
+- `npm run typecheck` checks the TypeScript source, tests, and Vitest configuration without emitting files.
 - `npm test` runs the Vitest suite.
 - `npm run build` creates the production `main.js` bundle.
 - After `npm run build`, refresh the installed vault copy before manual testing:
@@ -194,7 +196,7 @@ No output means the local Obsidian plugin copy is in sync.
 GitHub Releases are published by GitHub Actions when a version tag is pushed.
 
 1. Update `package.json`, `package-lock.json`, `manifest.json`, `versions.json`, and `CHANGELOG.md`.
-2. Run `npm run lint`, `npm test`, `npm run build`, `npm audit --omit=dev --audit-level=high`, and `npm audit --audit-level=high`.
+2. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm audit --omit=dev --audit-level=high`, and `npm run audit:release`.
 3. Commit the release changes, open a pull request into `main`, and merge it.
 4. Create and push a signed version tag from `main`:
 
@@ -204,7 +206,7 @@ git push origin main
 git push origin X.Y.Z
 ```
 
-The release workflow audits production dependencies and the release toolchain at the high-severity threshold, verifies that the tag version matches `package.json`, `manifest.json`, and `versions.json`, rebuilds `main.js`, creates GitHub artifact attestations, and uploads `manifest.json`, `main.js`, and `styles.css` as release assets. Obsidian requires the GitHub release tag to match `manifest.json` exactly, so use `1.0.0`, not `v1.0.0`.
+The release workflow audits production dependencies and the release toolchain at the high-severity threshold, verifies that the tag version matches `package.json`, `manifest.json`, and `versions.json`, checks TypeScript types, rebuilds `main.js`, creates GitHub artifact attestations, and uploads `manifest.json`, `main.js`, and `styles.css` as release assets. Obsidian requires the GitHub release tag to match `manifest.json` exactly, so use `1.0.0`, not `v1.0.0`.
 
 ## Project Structure
 
@@ -229,6 +231,7 @@ When fixing notation layout bugs, add a focused regression in `tests/chess-viewe
 - `main.js` is generated; do not edit it by hand.
 - The local development copy in `.obsidian/plugins/chess-pgn-viewer/` is for testing only and is not part of the Git repository.
 - Oversized `chess` blocks and PGN trees with too many moves or variations are rejected before rendering to keep Obsidian responsive.
+- For popout-window checks, move a note into a separate Obsidian window and verify right-click circles, right-drag arrows, and drag-to-move navigation.
 - Manual Obsidian checks should include long SAN labels, black-move prefixes like `1...`, and variation rows in a narrow notation panel to ensure text wraps instead of clipping.
 - For position notes, select a black-oriented sideline, draw an unsaved orange circle, toggle off a saved mark, and create a note. Verify the note appears beside its source in a new tab, retains the visible marks and comment after reopening, links to the original note, and remains unchanged after editing the original game. Return to the source and verify its content and pending marks were not changed by capture. Also check static kingless positions, Cancel, a duplicate filename, and correction of an invalid name.
 

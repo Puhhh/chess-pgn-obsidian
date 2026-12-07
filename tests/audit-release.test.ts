@@ -188,10 +188,10 @@ describe('release audit policy', () => {
   });
 
   it('rejects a malformed vulnerability entry', () => {
-    const auditReport = report({}) as ReturnType<typeof report> & {
-      vulnerabilities: Record<string, Vulnerability | string>;
+    const auditReport = {
+      ...report({}),
+      vulnerabilities: { hidden: 'malformed' },
     };
-    auditReport.vulnerabilities.hidden = 'malformed';
 
     expect(() =>
       evaluateAuditReport(auditReport, { packages: {} }, new Date('2026-07-27T00:00:00Z')),

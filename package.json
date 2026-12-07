@@ -1,6 +1,6 @@
 {
   "name": "obsidian-chess-pgn",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Obsidian plugin for rendering interactive chess PGN games and static FEN positions",
   "license": "GPL-3.0-or-later",
   "main": "main.js",
@@ -10,7 +10,8 @@
     "dev": "node esbuild.config.mjs",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "^24.9.1",

@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file.
 
 No unreleased changes yet.
 
+## [0.2.1] - 2026-12-07
+
+### Fixed
+
+- Recognize board event targets from separate Obsidian windows so right-click marks and drag-to-move navigation use the correct squares.
+- Restore full TypeScript checking by removing unused compiler options, declaring the release-audit module's input/output types, and correcting the malformed audit test fixture.
+
+### Changed
+
+- Add `npm run typecheck` as a required release workflow check.
+- Update the Node setup action to its Node.js 24 runtime and declare the Vitest configuration as an ES module to avoid runtime/configuration warnings.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
