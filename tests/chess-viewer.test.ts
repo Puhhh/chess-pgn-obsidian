@@ -12,8 +12,8 @@ import {
   quantizeBoardSide,
 } from '../src/chess/viewer';
 
-function installObsidianDomHelpers(): void {
-  const proto = HTMLElement.prototype as HTMLElement & {
+function installObsidianDomHelpers(elementPrototype: HTMLElement = HTMLElement.prototype): void {
+  const proto = elementPrototype as HTMLElement & {
     createDiv?: (options?: ElementOptions) => HTMLDivElement;
     createSpan?: (options?: ElementOptions) => HTMLSpanElement;
     createEl?: <K extends keyof HTMLElementTagNameMap>(
@@ -28,7 +28,7 @@ function installObsidianDomHelpers(): void {
 
   if (!proto.createEl) {
     proto.createEl = function createEl<K extends keyof HTMLElementTagNameMap>(tag: K, options?: ElementOptions) {
-      const el = document.createElement(tag);
+      const el = this.ownerDocument.createElement(tag);
       if (options?.cls) {
         el.className = options.cls;
       }
@@ -1957,5 +1957,66 @@ describe('position note capture', () => {
       expect(v.container.querySelector('.chess-pgn-viewer__controls')).toBeNull();
       expect(v.container.querySelector('.chess-pgn-viewer__notation-panel')).toBeNull();
     }
+  });
+});
+
+describe('viewer events in a separate window', () => {
+  it.each((['white', 'black'] as const).flatMap(orientation => [
+    { orientation, adopted: false }, { orientation, adopted: true },
+  ]))('handles $orientation orientation with adopted=$adopted elements', ({ orientation, adopted }) => {
+    installObsidianDomHelpers();
+    installResizeObserver();
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    try {
+      const doc = frame.contentDocument!;
+      installObsidianDomHelpers(doc.defaultView!.HTMLElement.prototype);
+      const container = (adopted ? document : doc).createElement('div');
+      container.dataset.testWidth = '423';
+      new ChessViewer(container, buildGameState('1. e4 e5'), {
+        orientation, showMoves: true, showComments: true, showVariations: true,
+      });
+      doc.body.appendChild(doc.adoptNode(container));
+      const foreignSquare = container.querySelector('.chess-pgn-viewer__square')!;
+      expect(foreignSquare.ownerDocument).toBe(doc);
+      expect(foreignSquare instanceof Element).toBe(adopted);
+      expect(foreignSquare instanceof doc.defaultView!.Element).toBe(!adopted);
+
+      dispatchRightMouse(container, 'e4', 'mousedown');
+      dispatchRightMouse(container, 'e4', 'mouseup');
+      expect(container.querySelectorAll('.chess-pgn-viewer__annotation--temporary-highlight')).toHaveLength(1);
+      dispatchRightMouse(container, 'e2', 'mousedown');
+      dispatchRightMouse(container, 'e4', 'mouseup');
+      expect(container.querySelectorAll('.chess-pgn-viewer__annotation--temporary-arrow')).toHaveLength(1);
+
+      dispatchPieceDrag(container, 'e2', 'e4');
+      expect(container.querySelector('.chess-pgn-viewer__move.is-active')?.textContent).toBe('1. e4');
+      expect(container.querySelectorAll('.chess-pgn-viewer__square')).toHaveLength(64);
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('ignores null, non-element, and unrelated board event targets', () => {
+    installObsidianDomHelpers();
+    installResizeObserver();
+    const container = document.createElement('div');
+    container.dataset.testWidth = '423';
+    new ChessViewer(container, buildGameState('1. e4'), {
+      orientation: 'white', showMoves: true, showComments: true, showVariations: true,
+    });
+    const board = container.querySelector('.chess-pgn-viewer__board')!;
+    const unrelatedSquare = document.createElement('div');
+    unrelatedSquare.className = 'chess-pgn-viewer__square';
+    unrelatedSquare.dataset.square = 'e4';
+    for (const target of [null, document.createTextNode(''), document, unrelatedSquare]) {
+      for (const type of ['mousedown', 'mouseup']) {
+        const event = new MouseEvent(type, { bubbles: true, button: 2 });
+        Object.defineProperty(event, 'target', { value: target });
+        board.dispatchEvent(event);
+      }
+    }
+    expect(container.querySelectorAll('.chess-pgn-viewer__annotation--temporary-highlight')).toHaveLength(0);
+    expect(container.querySelectorAll('.chess-pgn-viewer__annotation--temporary-arrow')).toHaveLength(0);
   });
 });

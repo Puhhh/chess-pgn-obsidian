@@ -15,6 +15,13 @@ import type { SavableBoardAnnotation } from './persistence';
 import type { PositionSnapshot } from './snapshot';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// Element constructors can differ even after an existing board moves windows.
+function isElementTarget(target: EventTarget | null): target is Element {
+  return target !== null && 'nodeType' in target && target.nodeType === 1
+    && 'closest' in target && typeof target.closest === 'function';
+}
+
 interface ViewerState {
   currentNodeId: string;
   geometry: BoardGeometry | null;
@@ -443,9 +450,9 @@ export class ChessViewer {
   }
 
   private squareFromEvent(event: MouseEvent): string | null {
-    const target = event.target instanceof Element ? event.target : null;
+    const target = isElementTarget(event.target) ? event.target : null;
     const squareEl = target?.closest<HTMLElement>('.chess-pgn-viewer__square');
-    return squareEl?.dataset.square ?? null;
+    return squareEl && this.boardEl.contains(squareEl) ? squareEl.dataset.square ?? null : null;
   }
 
   private squareFromPointerEvent(event: PointerEvent): string | null {
