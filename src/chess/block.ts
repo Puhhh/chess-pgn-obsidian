@@ -30,6 +30,7 @@ export interface ParsedChessBlock {
   options: ChessBlockOptions;
   pgn: string;
   fen?: string;
+  annotations?: BoardAnnotation[];
   warnings: string[];
 }
 
@@ -39,7 +40,7 @@ export interface BoardPiece {
   role: 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
 }
 
-export type AnnotationColor = CommentShapeColor;
+export type AnnotationColor = CommentShapeColor | 'orange';
 
 export type BoardAnnotation =
   | {
@@ -125,6 +126,7 @@ export function parseChessBlock(source: string): ParsedChessBlock {
   const warnings: string[] = [];
   const pgnLines: string[] = [];
   let fen: string | undefined;
+  let annotations: BoardAnnotation[] | undefined;
   let readingOptions = true;
 
   for (const line of lines) {
@@ -135,11 +137,23 @@ export function parseChessBlock(source: string): ParsedChessBlock {
     }
 
     if (readingOptions) {
-      const optionMatch = trimmed.match(/^([A-Za-z][A-Za-z0-9]*):\s*(.+)$/);
+      const optionMatch = trimmed.match(/^([A-Za-z][A-Za-z0-9]*):\s*(.*)$/);
       if (optionMatch && !trimmed.startsWith('[')) {
         const [, rawKey, rawValue] = optionMatch;
         const key = rawKey as keyof ChessBlockOptions;
         const value = rawValue.trim();
+
+        if (rawKey === 'annotations') {
+          if (annotations !== undefined) {
+            throw new Error('Invalid annotations: duplicate option');
+          }
+          try {
+            annotations = validateBoardAnnotations(JSON.parse(value));
+          } catch {
+            throw new Error('Invalid annotations: expected an array of supported board marks');
+          }
+          continue;
+        }
 
         if (key === 'orientation') {
           if (value === 'white' || value === 'black') {
@@ -167,7 +181,7 @@ export function parseChessBlock(source: string): ParsedChessBlock {
 
         if (BOOLEAN_OPTIONS.has(rawKey)) {
           if (value === 'true' || value === 'false') {
-            options[key] = value === 'true' as never;
+            options[rawKey as 'showMoves' | 'showComments' | 'showVariations'] = value === 'true';
           } else {
             warnings.push(`Invalid boolean option: ${rawKey}`);
           }
@@ -187,6 +201,7 @@ export function parseChessBlock(source: string): ParsedChessBlock {
     options,
     pgn: pgnLines.join('\n').trim(),
     fen,
+    ...(annotations === undefined ? {} : { annotations }),
     warnings,
   };
 }
@@ -208,7 +223,44 @@ function parseStartMove(value: string): StartMove | undefined {
   };
 }
 
-export function buildGameState(pgn: string): GameState {
+export function buildGameState(pgn: string, annotations?: BoardAnnotation[]): GameState {
+  const state = buildBaseGameState(pgn);
+  if (annotations !== undefined) {
+    if (state.mode !== 'fen') {
+      throw new Error('Invalid annotations: only static FEN blocks support this option');
+    }
+    state.root.annotations = validateBoardAnnotations(annotations);
+  }
+  return state;
+}
+
+export function validateBoardAnnotations(value: unknown): BoardAnnotation[] {
+  if (!Array.isArray(value)) {
+    throw new Error('Invalid annotations: expected an array');
+  }
+  return value.map((record: unknown) => {
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      throw new Error('Invalid annotation record');
+    }
+    const mark = record as Record<string, unknown>;
+    const colors: readonly unknown[] = ['green', 'red', 'yellow', 'blue', 'orange'];
+    const square = (input: unknown): input is string => typeof input === 'string' && /^[a-h][1-8]$/.test(input);
+    if (!colors.includes(mark.color)) {
+      throw new Error('Invalid annotation color');
+    }
+    if (mark.kind === 'highlight' && square(mark.square)
+      && Object.keys(mark).length === 3) {
+      return { kind: 'highlight', color: mark.color as AnnotationColor, square: mark.square };
+    }
+    if (mark.kind === 'arrow' && square(mark.from) && square(mark.to)
+      && Object.keys(mark).length === 4) {
+      return { kind: 'arrow', color: mark.color as AnnotationColor, from: mark.from, to: mark.to };
+    }
+    throw new Error('Invalid annotation fields');
+  });
+}
+
+function buildBaseGameState(pgn: string): GameState {
   assertSafeChessSourceSize(pgn);
 
   const trimmed = pgn.trim();
